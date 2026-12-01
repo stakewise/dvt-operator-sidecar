@@ -16,7 +16,7 @@ from src.common.database import TransactionConnection
 from src.common.setup_logging import ExtendedLogger
 from src.common.tasks import BaseTask
 from src.config import settings
-from src.config.settings import OBOL, SSV
+from src.config.settings import OBOL, SSV, get_obol_node_indexes
 from src.ssv_operators.database import SSVValidatorCrud
 from src.ssv_operators.typings import SSVValidator
 from src.validators import relayer
@@ -111,29 +111,6 @@ async def get_keystores_map() -> dict[int, BaseKeystore]:
         keystores_map[ssv_operator_id] = keystore
 
     return keystores_map
-
-
-def get_obol_node_indexes() -> list[int]:
-    if settings.obol_node_indexes:
-        return settings.obol_node_indexes
-
-    if settings.obol_node_index is not None:
-        return [settings.obol_node_index]
-
-    raise RuntimeError('OBOL_NODE_INDEXES or OBOL_NODE_INDEX must be set')
-
-
-def get_share_indexes() -> list[int]:
-    """
-    Returns share indexes the sidecar submits signatures for.
-    Obol: node index + 1. SSV: operator id.
-    """
-    if settings.cluster_type == OBOL:
-        return [node_index + 1 for node_index in get_obol_node_indexes()]
-
-    if settings.ssv_operator_id:
-        return [settings.ssv_operator_id]
-    return settings.ssv_operator_ids
 
 
 async def poll_validators_and_push_signatures(keystore: BaseKeystore, auth: RelayerAuth) -> None:

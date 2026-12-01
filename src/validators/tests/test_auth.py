@@ -10,7 +10,7 @@ from multidict import CIMultiDict, CIMultiDictProxy
 from yarl import URL
 
 from src.config import settings
-from src.config.settings import OBOL, SSV, validate_settings
+from src.config.settings import OBOL, SSV, get_share_indexes, validate_settings
 from src.startup_checks import _check_relayer_auth
 from src.validators.auth import (
     JWT_ALGORITHM,
@@ -18,7 +18,6 @@ from src.validators.auth import (
     get_jwt_secret_file,
     load_jwt_secret,
 )
-from src.validators.tasks import get_share_indexes
 
 
 def _response_error(status: int) -> ClientResponseError:

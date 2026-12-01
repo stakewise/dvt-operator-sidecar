@@ -67,6 +67,29 @@ remote_signer_url: str = config('REMOTE_SIGNER_URL', default='')
 remote_signer_timeout: int = config('REMOTE_SIGNER_TIMEOUT', cast=int, default=10)
 
 
+def get_obol_node_indexes() -> list[int]:
+    if obol_node_indexes:
+        return obol_node_indexes
+
+    if obol_node_index is not None:
+        return [obol_node_index]
+
+    raise RuntimeError('OBOL_NODE_INDEXES or OBOL_NODE_INDEX must be set')
+
+
+def get_share_indexes() -> list[int]:
+    """
+    Returns share indexes the sidecar submits signatures for.
+    Obol: node index + 1. SSV: operator id.
+    """
+    if cluster_type == OBOL:
+        return [node_index + 1 for node_index in get_obol_node_indexes()]
+
+    if ssv_operator_id:
+        return [ssv_operator_id]
+    return ssv_operator_ids
+
+
 def validate_settings() -> None:
     # Check Relayer JWT secret
     if not relayer_jwt_secret_file and not relayer_jwt_secret_file_template:

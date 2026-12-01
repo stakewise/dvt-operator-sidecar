@@ -7,9 +7,9 @@ from aiohttp import ClientResponseError, ClientTimeout
 
 from src.common.setup_logging import ExtendedLogger
 from src.config import settings
+from src.config.settings import get_share_indexes
 from src.validators import relayer
 from src.validators.auth import RelayerAuth
-from src.validators.tasks import get_share_indexes
 
 logger = cast(ExtendedLogger, logging.getLogger(__name__))
 
