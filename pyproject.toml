@@ -1,6 +1,6 @@
 [project]
 name = "dvt-operator-sidecar"
-version = "2.1.0"
+version = "2.2.0"
 description = "StakeWise sidecar for DVT-operator"
 authors = [{ name = "StakeWise Labs", email = "info@stakewise.io" }]
 requires-python = ">=3.12,<4.0"
