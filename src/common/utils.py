@@ -21,7 +21,8 @@ def get_project_meta() -> dict:
 
 
 def get_project_version() -> str:
-    return get_project_meta()['tool']['poetry']['version']
+    # Release tags are prefixed with `v` (e.g. `v1.2.0`), pyproject.toml holds the PEP 440 version
+    return 'v' + get_project_meta()['project']['version']
 
 
 def get_project_db_version() -> int:

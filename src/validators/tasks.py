@@ -16,10 +16,11 @@ from src.common.database import TransactionConnection
 from src.common.setup_logging import ExtendedLogger
 from src.common.tasks import BaseTask
 from src.config import settings
-from src.config.settings import OBOL, SSV
+from src.config.settings import OBOL, SSV, get_obol_node_indexes
 from src.ssv_operators.database import SSVValidatorCrud
 from src.ssv_operators.typings import SSVValidator
 from src.validators import relayer
+from src.validators.auth import RelayerAuth
 from src.validators.keystores.base import BaseKeystore
 from src.validators.keystores.load import load_keystore
 from src.validators.keystores.obol import ObolKeystore
@@ -58,7 +59,9 @@ async def obol_create_tasks() -> None:
 
         share_index = node_index + 1
         asyncio.create_task(
-            poll_validators_and_push_signatures(cast(BaseKeystore, keystore), share_index)
+            poll_validators_and_push_signatures(
+                cast(BaseKeystore, keystore), RelayerAuth.load(share_index)
+            )
         )
 
 
@@ -75,7 +78,10 @@ async def ssv_create_tasks() -> None:
     for ssv_operator_id, keystore in keystores_map.items():
         logger.info('Starting signatures task for operator %s', ssv_operator_id)
 
-        asyncio.create_task(poll_validators_and_push_signatures(keystore, ssv_operator_id))
+        # Share index of an SSV operator is its operator id
+        asyncio.create_task(
+            poll_validators_and_push_signatures(keystore, RelayerAuth.load(ssv_operator_id))
+        )
 
 
 async def get_keystores_map() -> dict[int, BaseKeystore]:
@@ -107,21 +113,12 @@ async def get_keystores_map() -> dict[int, BaseKeystore]:
     return keystores_map
 
 
-def get_obol_node_indexes() -> list[int]:
-    if settings.obol_node_indexes:
-        return settings.obol_node_indexes
-
-    if settings.obol_node_index is not None:
-        return [settings.obol_node_index]
-
-    raise RuntimeError('OBOL_NODE_INDEXES or OBOL_NODE_INDEX must be set')
-
-
-async def poll_validators_and_push_signatures(keystore: BaseKeystore, share_index: int) -> None:
+async def poll_validators_and_push_signatures(keystore: BaseKeystore, auth: RelayerAuth) -> None:
+    share_index = auth.share_index
     async with aiohttp.ClientSession(timeout=ClientTimeout(settings.relayer_timeout)) as session:
         while True:
             # Get validators from Relayer
-            validators = await poll_validators(session)
+            validators = await poll_validators(session, auth)
 
             # Process validators and prepare signatures to push
             public_key_to_signatures: dict[HexStr, PushSignaturesRequestItem] = {}
@@ -158,20 +155,22 @@ async def poll_validators_and_push_signatures(keystore: BaseKeystore, share_inde
             # Push signature shares to Relayer
             if public_key_to_signatures:
                 try:
-                    await relayer.push_signatures(session, public_key_to_signatures, share_index)
+                    await relayer.push_signatures(session, public_key_to_signatures, auth)
                 except (ClientError, asyncio.TimeoutError) as e:
                     logger.error_verbose('Failed to push signatures: %s', e)
 
             await asyncio.sleep(settings.poll_interval)
 
 
-async def poll_validators(session: aiohttp.ClientSession) -> list[RelayerValidator]:
+async def poll_validators(
+    session: aiohttp.ClientSession, auth: RelayerAuth
+) -> list[RelayerValidator]:
     """
     Periodically checks relayer for validators to sign.
     """
     while True:
         try:
-            raw_validators = await relayer.get_validators(session)
+            raw_validators = await relayer.get_validators(session, auth)
             logger.info('Got %d validators from relayer', len(raw_validators))
             if raw_validators:
                 validators = []

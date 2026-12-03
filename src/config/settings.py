@@ -18,6 +18,10 @@ sentry_environment = config('SENTRY_ENVIRONMENT', default='')
 
 relayer_endpoint: str = config('RELAYER_ENDPOINT')
 relayer_timeout: int = config('RELAYER_TIMEOUT', cast=int, default=10)
+# Hex-encoded JWT secret shared with the Relayer, unique for each sidecar
+relayer_jwt_secret_file: str = config('RELAYER_JWT_SECRET_FILE', default='')
+# Template with `share_index` variable, used when sidecar acts on behalf of multiple operators
+relayer_jwt_secret_file_template: str = config('RELAYER_JWT_SECRET_FILE_TEMPLATE', default='')
 
 execution_endpoint: str = config('EXECUTION_ENDPOINT', default='')
 execution_timeout: int = config('EXECUTION_TIMEOUT', cast=int, default=30)
@@ -63,7 +67,45 @@ remote_signer_url: str = config('REMOTE_SIGNER_URL', default='')
 remote_signer_timeout: int = config('REMOTE_SIGNER_TIMEOUT', cast=int, default=10)
 
 
+def get_obol_node_indexes() -> list[int]:
+    if obol_node_indexes:
+        return obol_node_indexes
+
+    if obol_node_index is not None:
+        return [obol_node_index]
+
+    raise RuntimeError('OBOL_NODE_INDEXES or OBOL_NODE_INDEX must be set')
+
+
+def get_share_indexes() -> list[int]:
+    """
+    Returns share indexes the sidecar submits signatures for.
+    Obol: node index + 1. SSV: operator id.
+    """
+    if cluster_type == OBOL:
+        return [node_index + 1 for node_index in get_obol_node_indexes()]
+
+    if ssv_operator_id:
+        return [ssv_operator_id]
+    return ssv_operator_ids
+
+
 def validate_settings() -> None:
+    # Check Relayer JWT secret
+    if not relayer_jwt_secret_file and not relayer_jwt_secret_file_template:
+        raise RuntimeError(
+            'RELAYER_JWT_SECRET_FILE or RELAYER_JWT_SECRET_FILE_TEMPLATE must be set'
+        )
+
+    # Each share index has its own JWT secret
+    has_multiple_share_indexes = (cluster_type == OBOL and len(obol_node_indexes) > 1) or (
+        cluster_type == SSV and ssv_operator_id is None and len(ssv_operator_ids) > 1
+    )
+    if has_multiple_share_indexes and not relayer_jwt_secret_file_template:
+        raise RuntimeError(
+            'RELAYER_JWT_SECRET_FILE_TEMPLATE must be set when running multiple operators'
+        )
+
     # Check OBOL_KEYSTORES_DIR
     if (
         not remote_signer_url

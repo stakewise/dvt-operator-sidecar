@@ -174,3 +174,7 @@ local
 # Claude
 .claude
 CLAUDE.md
+
+# Relayer JWT secrets
+*.hex
+sidecar-jwt

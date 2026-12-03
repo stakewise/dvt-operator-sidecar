@@ -23,6 +23,15 @@ docker run \
 europe-west4-docker.pkg.dev/stakewiselabs/public/dvt-operator-sidecar:v2.1.0
 ```
 
+## Relayer authentication
+
+Sidecar authenticates to the Relayer with JWT. Each sidecar has its own secret, bound to its share index: `node_index + 1` for Obol, operator ID for SSV.
+
+1. The Relayer admin generates a secret for the sidecar: `openssl rand -hex 32 > sidecar-<share_index>.hex`, and keeps it in the Relayer `SIDECAR_JWT_SECRETS_DIR`
+2. The sidecar operator receives the same secret and sets `RELAYER_JWT_SECRET_FILE` to its path, e.g. `/data/jwt.hex` in docker setup
+
+The sidecar sends `Authorization: Bearer <token>` header. Token is signed with HS256 and contains `iat` (issued-at time, seconds) and `share_index` claims. The Relayer rejects tokens with `iat` differing from its time by more than 60 seconds, so keep system clocks in sync.
+
 ## Development
 
 ### Setup
@@ -34,7 +43,7 @@ europe-west4-docker.pkg.dev/stakewiselabs/public/dvt-operator-sidecar:v2.1.0
 
 ### Run
 
-1. `poetry shell`
+1. `eval $(poetry env activate)`
 2. `export PYTHONPATH=.`
 3. `python src/app.py`
 
@@ -58,7 +67,10 @@ In testing setup you can parametrize keystores path so that single sidecar will 
 ```ini
 OBOL_KEYSTORES_DIR_TEMPLATE=node{node_index}/validator_keys
 OBOL_NODE_INDEXES=0,1,2,3
+RELAYER_JWT_SECRET_FILE_TEMPLATE=sidecar-jwt/sidecar-{share_index}.hex
 ```
+
+Note that `share_index` is 1-based: `node_index + 1`.
 
 Example of production setup for SSV:
 
@@ -75,4 +87,7 @@ So that sidecar will be acting on behalf of multiple SSV operators.
 SSV_OPERATOR_KEY_FILE_TEMPLATE=operator-{operator_id}/encrypted_private_key.json
 SSV_OPERATOR_PASSWORD_FILE_TEMPLATE=operator-{operator_id}/password.txt
 SSV_OPERATOR_IDS=123,456
+RELAYER_JWT_SECRET_FILE_TEMPLATE=sidecar-jwt/sidecar-{share_index}.hex
 ```
+
+For SSV `share_index` is the operator ID, e.g. `sidecar-jwt/sidecar-123.hex`.
